@@ -1,4 +1,5 @@
 import type { EntryRow } from './types'
+import { TH_SCENARIO_FIXTURES } from './threshold-handover-fixture'
 
 // 示例数据：首次打开时播种，之后浏览器里的改动优先，重置才会回到这份。
 export const SEED_ROWS: Record<string, EntryRow[]> = {
@@ -787,3 +788,116 @@ SEED_ROWS.handover.push(
     { ...SEED_ROWS.handover[0], id: 901, 报告编号: "REPO-0001", 接手分析师: "周值班", 交接编号: "HD-0911" },
     { ...SEED_ROWS.handover[0], id: 902, 报告编号: "REPO-0002", 接手分析师: "周值班（二组）", 交接编号: "HD-0911" },
 )
+
+// ============================================================
+// 阈值交接视图场景：同一监测点并列登记常规上限 50 与试用上限 40；
+// 白班读数 60 已按 50 核结；交班前读数 45 待签认办理（详见
+// src/domain/threshold-handover.ts 与 src/data/threshold-handover-fixture.ts）。
+// ============================================================
+for (const fx of TH_SCENARIO_FIXTURES) {
+  SEED_ROWS.threshold.push(
+    {
+      id: fx.regular.configRowId,
+      status: "已核准",
+      pending: false,
+      abnormal: false,
+      指标名称: fx.metricName,
+      下限值: String(fx.regular.lower),
+      上限值: String(fx.regular.upper),
+      配置编号: fx.regular.code,
+      经手分析师: fx.regular.owner,
+      登记日期: "2026-09-11",
+      备注: `既有常规依据；适用时段 ${fx.regular.effectiveFrom} 至 ${fx.regular.effectiveTo}；白班按上限 ${fx.regular.upper} 核结读数 60。`,
+      监测点: fx.pointName,
+      依据类型: "常规",
+      适用开始: fx.regular.effectiveFrom,
+      适用结束: fx.regular.effectiveTo,
+      thScenario: fx.report,
+    },
+    {
+      id: fx.trial.configRowId,
+      status: "已核准",
+      pending: false,
+      abnormal: false,
+      指标名称: fx.metricName,
+      下限值: String(fx.trial.lower),
+      上限值: String(fx.trial.upper),
+      配置编号: fx.trial.code,
+      经手分析师: fx.trial.owner,
+      登记日期: "2026-09-11",
+      备注: `迟到试用依据；适用时段 ${fx.trial.effectiveFrom} 至 ${fx.trial.effectiveTo}；交接同一小时与常规上限 ${fx.regular.upper} 并存；签认 ${fx.trial.signCode}。`,
+      监测点: fx.pointName,
+      依据类型: "试用",
+      适用开始: fx.trial.effectiveFrom,
+      适用结束: fx.trial.effectiveTo,
+      签认编号: fx.trial.signCode ?? "",
+      thScenario: fx.report,
+    },
+  )
+
+  SEED_ROWS.indicator.push(
+    {
+      id: fx.reading60.rowId,
+      status: "已核准",
+      pending: false,
+      abnormal: true,
+      指标名称: fx.metricName,
+      当前数值: String(fx.reading60.value),
+      预警阈值: `常规上限 ${fx.regular.upper}（${fx.regular.code}）`,
+      报告编号: fx.report,
+      报告标识: fx.pointName,
+      经手分析师: fx.fromAnalyst,
+      登记日期: "2026-09-11",
+      备注: `${fx.reading60.at} 白班登记读数 60，已按当时常规上限 50 核结：60>50 超限一条；当时试用上限 40 尚未到适用时段。`,
+      监测点: fx.pointName,
+      读数时间: fx.reading60.at,
+      班次: fx.reading60.shift,
+      办理状态: "已按常规上限50核结",
+      受理去向: "regular-50",
+      核结依据: fx.regular.code,
+      thScenario: fx.report,
+    },
+    {
+      id: fx.reading45.rowId,
+      status: "拟稿",
+      pending: true,
+      abnormal: false,
+      指标名称: fx.metricName,
+      当前数值: String(fx.reading45.value),
+      预警阈值: `常规上限 ${fx.regular.upper} / 试用上限 ${fx.trial.upper}（并列）`,
+      报告编号: fx.report,
+      报告标识: fx.pointName,
+      经手分析师: fx.fromAnalyst,
+      登记日期: "2026-09-11",
+      备注: `${fx.reading45.at} 交班前登记读数 45，尚未办理；对常规上限 50 未超限，对试用上限 40 超限，等待迟到试用签认。`,
+      监测点: fx.pointName,
+      读数时间: fx.reading45.at,
+      班次: fx.reading45.shift,
+      办理状态: "未办理",
+      受理去向: "none",
+      thScenario: fx.report,
+    },
+  )
+
+  SEED_ROWS.alert.push({
+    id: fx.alert60RowId,
+    status: "已核准",
+    pending: false,
+    abnormal: true,
+    指标名称: fx.metricName,
+    触发阈值: `常规上限 ${fx.regular.upper}（${fx.regular.code}）`,
+    当前状态: "已核结",
+    报告编号: fx.report,
+    报告标识: fx.pointName,
+    经手分析师: fx.fromAnalyst,
+    登记日期: "2026-09-11",
+    备注: `读数 60（${fx.reading60.at}）按当时配置 ${fx.regular.code} 核结，实际发出预警 ${fx.alert60Code}；旧 60 保留当时配置可核对。`,
+    监测点: fx.pointName,
+    预警编号: fx.alert60Code,
+    来源登记id: String(fx.reading60.rowId),
+    受理分支: "regular",
+    依据编号: fx.regular.code,
+    标记时间: fx.reading60.at,
+    thScenario: fx.report,
+  })
+}

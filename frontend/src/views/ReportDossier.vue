@@ -5,8 +5,16 @@
         <h2>报告证据包</h2>
         <p class="page-desc">从报告相关记录摘录证据，复核后签发公开副本。</p>
       </div>
-      <RouterLink to="/dossier/intake">报告来件登记</RouterLink>
+      <div class="page-actions">
+        <RouterLink v-if="fromHandover" class="btn" to="/threshold-handover" data-testid="dossier-back-handover">
+          返回阈值交接视图
+        </RouterLink>
+        <RouterLink to="/dossier/intake">报告来件登记</RouterLink>
+      </div>
     </header>
+    <p v-if="fromHandover" class="dossier-handover-hint" role="status" data-testid="dossier-handover-hint">
+      来自阈值交接视图：实际发出的预警依据已定位到对应预警信号，核对材料后请点「确认材料」。
+    </p>
     <label class="filter-item">报告编号
       <select v-model="report">
         <option v-for="row in reports" :key="row.id" :value="String(row['报告编号'])">{{ row['报告编号'] }} · {{ row['报告标题'] }}</option>
@@ -59,17 +67,39 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { listRows } from '@/data/local-store'
 import DossierContent from './DossierContent.vue'
 import { publicEditionDocument } from '@/dossier/edition'
 import { addEvidence, archiveEdition, eligibleSections, evidenceKinds, issueEdition, readDossier, saveDossier } from '@/dossier/records'
 import type { Edition, EvidenceKind, Section } from '@/dossier/records'
 
+const route = useRoute()
 const reports = listRows('report')
-const report = ref(String(reports[0]?.['报告编号'] ?? ''))
-const kind = ref<EvidenceKind>('indicator')
-const source = ref('')
-const body = ref('')
+const queryReport = typeof route.query.report === 'string' ? route.query.report : ''
+const initialReport = reports.some(row => String(row['报告编号']) === queryReport)
+  ? queryReport
+  : String(reports[0]?.['报告编号'] ?? '')
+const queryKind = typeof route.query.kind === 'string' && Object.prototype.hasOwnProperty.call(evidenceKinds, route.query.kind)
+  ? (route.query.kind as EvidenceKind)
+  : 'indicator'
+const initialSource = typeof route.query.source === 'string' ? route.query.source : ''
+const fromHandover = computed(() => route.query.from === 'threshold-handover')
+
+function defaultBodyForSource(kindValue: EvidenceKind, sourceId: string, reportId: string): string {
+  const row = listRows(kindValue).find(item => String(item.id) === sourceId && String(item['报告编号']) === reportId)
+  if (!row) return ''
+  const fields = evidenceKinds[kindValue]
+  const title = String(row[fields.title] ?? '')
+  const detail = String(row[fields.detail] ?? '')
+  return `<p>阈值交接预警依据核对：<strong>${title}</strong>；${detail}。</p>` +
+    '<blockquote>来源为阈值交接视图中实际发出的预警，原检测受理归属唯一，交班时不再重选阈值。</blockquote>'
+}
+
+const report = ref(initialReport)
+const kind = ref<EvidenceKind>(queryKind)
+const source = ref(initialSource)
+const body = ref(initialSource ? defaultBodyForSource(queryKind, initialSource, initialReport) : '')
 const audience = ref<Section['audience']>('review')
 const dossier = ref(readDossier(report.value))
 const message = ref('')
@@ -129,6 +159,7 @@ function download(edition: Edition) {
 
 <style scoped>
 .dossier { display: grid; gap: 1rem; }
+.dossier-handover-hint { margin: 0; padding: 10px 14px; border-radius: 8px; background: #f7e4c8; border: 1px solid #e7c98f; color: #8a5a12; font-size: 13px; line-height: 1.6; }
 .evidence-form { display: grid; gap: .6rem; justify-items: start; }
 .evidence-form label { display: flex; gap: .6rem; align-items: start; }
 .evidence-form textarea { width: min(38rem, 65vw); min-height: 5rem; }

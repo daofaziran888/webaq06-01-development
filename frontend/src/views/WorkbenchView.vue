@@ -15,6 +15,21 @@
       </div>
     </header>
 
+    <!-- 阈值交接视图入口：阈值配置与任务交接页均提供直达 -->
+    <div
+      v-if="meta.key === 'threshold' || meta.key === 'handover'"
+      class="th-entry-banner"
+      data-testid="th-entry-banner"
+    >
+      <div class="th-entry-text">
+        <strong>阈值交接视图</strong>
+        <span>同一监测点并列对照常规上限 50 与试用上限 40 的适用时段，核对预警待办与原检测去向，接班人从原交接单办理。</span>
+      </div>
+      <RouterLink class="btn primary" to="/threshold-handover" data-testid="open-threshold-handover">
+        打开阈值交接视图
+      </RouterLink>
+    </div>
+
     <!-- 跨模块交互面板 -->
     <details class="cross-module-panel" data-testid="cross-module-panel" :open="crossPanelOpen">
       <summary class="cross-panel-summary" @click.prevent="crossPanelOpen = !crossPanelOpen">
@@ -321,3 +336,21 @@ async function reload() {
 
 onMounted(reload)
 </script>
+
+<style scoped>
+.th-entry-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+  padding: 14px 18px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-left: 4px solid #175849;
+  border-radius: 10px;
+}
+.th-entry-text { display: grid; gap: 4px; font-size: 13px; color: #344e40; line-height: 1.6; }
+.th-entry-text strong { font-size: 15px; color: #163e32; }
+</style>
